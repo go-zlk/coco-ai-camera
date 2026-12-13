@@ -62,6 +62,46 @@ preview_csi() {
   return 2
 }
 
+detect() {
+  local binary=./build/jetson/coco-context
+  local defaults=() option value argument
+  if [[ ! -x "$binary" ]]; then binary=./build/coco-context; fi
+  if [[ ! -x "$binary" ]]; then
+    echo '找不到 coco-context，请先构建 C++ 实时识别程序。' >&2
+    return 1
+  fi
+  if [[ "${1:-}" == --help ]]; then exec "$binary" "$@"; fi
+  for option in --source --model --pet-gallery; do
+    for argument in "$@"; do
+      if [[ "$argument" == "$option" ]]; then continue 2; fi
+    done
+    case "$option" in
+      --source) value=csi ;;
+      --model) value=yolov8n_raw.engine ;;
+      --pet-gallery)
+        value=data/gallery.json
+        if [[ ! -f "$value" ]]; then continue; fi
+        ;;
+    esac
+    defaults+=("$option" "$value")
+  done
+  echo '实时识别：若网页正在观察同一摄像头，请先停止。按 Ctrl+C 退出。' >&2
+  exec "$binary" "${defaults[@]}" "$@"
+}
+
+python_tool() {
+  local script=$1 python
+  shift
+  python="${COCO_PYTHON:-}"
+  if [[ -z "$python" ]]; then
+    python=python3
+    if [[ -x "$HOME/venvs/pet-edge/bin/python" ]]; then
+      python="$HOME/venvs/pet-edge/bin/python"
+    fi
+  fi
+  exec "$python" "prototypes/python/$script.py" "$@"
+}
+
 case "${1:-help}" in
   panel)
     need_desktop
@@ -81,6 +121,28 @@ case "${1:-help}" in
       exit 2
     fi
     preview_csi "${2:-720p30}"
+    ;;
+  detect)
+    shift
+    detect "$@"
+    ;;
+  status|events)
+    route=v1/context/current
+    if [[ "$1" == events ]]; then route=v1/events; fi
+    exec curl --fail --silent --show-error --max-time 5 "${COCO_API_URL:-http://127.0.0.1:8090}/$route"
+    ;;
+  infer)
+    shift
+    if [[ "${1:-}" != --help ]]; then need_desktop; fi
+    python_tool infer --source csi "$@"
+    ;;
+  enroll)
+    shift
+    python_tool enroll_pet "$@"
+    ;;
+  gallery)
+    shift
+    python_tool build_gallery "$@"
     ;;
   replay)
     replay=./build/jetson/coco-poc
@@ -102,7 +164,12 @@ case "${1:-help}" in
   panel   在 Jetson 桌面浏览器打开控制台
   key     在当前终端查看控制口令
   csi [规格|list|menu]  预览 IMX219（默认 720p30）、列出规格或打开菜单
-  replay  启动桌宠模拟回放
+  detect [参数]         启动 C++ 人/猫实时识别，默认 CSI + TensorRT
+  status | events       查询识别状态或最近事件（JSON）
+  infer [参数]          用 Python 运行带检测框的桌面预览
+  enroll --name 名字    采集宠物身份样本
+  gallery [参数]        从采集样本生成身份库
+  replay                启动桌宠模拟回放
 HELP
     ;;
   *)

@@ -35,6 +35,21 @@ python3 scripts/control_panel.py --bind 0.0.0.0
 
 模拟回放使用 `build/coco-poc` 或 `build/local/coco-poc`；后者可由 `scripts/build_local.sh` 构建。两个 C++ API 仍使用本机端口 8090 和 8091。控制台只停止由自己启动的进程；退出控制台时，这些进程也会停止。日志在 `data/control-live.log` 和 `data/control-replay.log`。
 
+
+## 板端算法快捷命令
+
+在 Jetson 的项目目录运行。用 CSI 的命令一次只运行一个，开始前先停止网页里的「摄像头观察」和 HDMI 原始预览。
+
+| 命令 | 用途 |
+| --- | --- |
+| `./scripts/jetson-desktop.sh detect` | 在前台启动 C++ 人/猫检测、跟踪和状态记录，默认 CSI + TensorRT。有 `data/gallery.json` 时加载身份库。用 Ctrl+C 停止。 |
+| `./scripts/jetson-desktop.sh status` / `./scripts/jetson-desktop.sh events` | 从已运行的识别服务读取当前状态或最近事件（JSON），默认查询本机 8090。 |
+| `./scripts/jetson-desktop.sh infer --cat-only --track` | 在 HDMI 桌面打开带检测框的 Python 预览。默认用 CSI 和 `yolov8n.pt`。 |
+| `./scripts/jetson-desktop.sh enroll --name coco` | 为 Coco 采集身份样本，默认写入 `data/enrollment`。 |
+| `./scripts/jetson-desktop.sh gallery` | 从采集样本重新生成 `data/gallery.json`，重启识别后生效。 |
+
+C++ 可追加 `--seconds 30` 限定时长，或用 `--source`、`--model` 指定输入和模型。Python 命令优先使用 `~/venvs/pet-edge`，也可通过 `COCO_PYTHON` 指定解释器。
+
 ## 当前阶段
 
 项目正在从摄像头/宠物感知实验走向消费者产品验证。首个候选场景是上班时通过低打扰桌宠感受家中猫咪状态；访谈和家庭试用尚未完成，因此需求和付费意愿仍待验证。Jetson 开发板仅用于原型，普通用户最终不应接触命令行或开发板配置。
