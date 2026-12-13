@@ -37,7 +37,9 @@ function render(card, status) {
   stop.disabled = status.state === 'stopping';
   card.querySelector('a').hidden = !status.health || !['running', 'external'].includes(status.state);
   if (card.dataset.service === 'live') {
-    previewButton.hidden = !['running', 'external'].includes(status.state);
+    const canPreview = ['running', 'external'].includes(status.state);
+    previewButton.hidden = !canPreview;
+    previewButton.disabled = !canPreview;
     if (previewButton.hidden) closePreview();
   }
 }
@@ -86,12 +88,12 @@ async function refresh() {
 }
 
 for (const card of cards) {
-  for (const button of card.querySelectorAll('button')) {
+  for (const button of card.querySelectorAll('button[data-action]')) {
     button.addEventListener('click', async () => {
       if (!key.reportValidity() || pending.has(card)) return;
       const action = button.dataset.action;
       pending.add(card);
-      card.querySelectorAll('button').forEach(item => { item.disabled = true; });
+      card.querySelectorAll('button[data-action]').forEach(item => { item.disabled = true; });
       notice.dataset.tone = 'neutral';
       notice.textContent = action === 'start' ? '正在请求启动…' : '正在请求停止…';
       try {
