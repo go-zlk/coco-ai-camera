@@ -8,6 +8,13 @@ import cv2
 class HandGestureRecognizer:
     def __init__(self, max_hands: int = 2) -> None:
         try:
+            from google.protobuf.message_factory import GetMessageClass
+        except ImportError as error:
+            raise RuntimeError(
+                "MediaPipe 0.10.18 需要 protobuf>=4.25.3,<5；请用当前 Python 执行 "
+                "python -m pip install 'protobuf>=4.25.3,<5'"
+            ) from error
+        try:
             import mediapipe as mp
         except ImportError as error:
             raise RuntimeError(

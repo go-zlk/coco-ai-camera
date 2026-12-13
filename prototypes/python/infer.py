@@ -287,7 +287,10 @@ def main() -> None:
     recognizer = None
     try:
         if args.gesture:
-            recognizer = HandGestureRecognizer()
+            try:
+                recognizer = HandGestureRecognizer()
+            except RuntimeError as error:
+                raise SystemExit(str(error)) from error
         if args.mode == "live":
             run_live(model, cap, args.conf, args.imgsz, args.save, args.cat_only,
                      args.track, args.tracker, gallery, memory, recognizer,
