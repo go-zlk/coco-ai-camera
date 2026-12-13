@@ -8,6 +8,9 @@
 #include <stdexcept>
 #include <vector>
 
+#include <opencv2/imgcodecs.hpp>
+#include <opencv2/imgproc.hpp>
+
 #include "coco/application/dashboard.h"
 #include "coco/capture/camera_source.h"
 #include "coco/domain/context_engine.h"
@@ -27,9 +30,31 @@ int RunContextService(const ServiceConfig& config, const std::function<bool()>& 
   current.source_id = config.source_id;
   std::mutex context_mutex;
   std::string current_jpeg;
+  std::mutex preview_mutex;
+  cv::Mat preview;
+  Clock::time_point preview_received{};
   Clock::time_point portrait_received{};
   coco::PetAppearance appearance(config.pet_gallery);
   coco::ContextApi api(config.port, [&](const std::string& path) -> HttpResponse {
+    if (path == "/v1/camera/preview") {
+      cv::Mat image;
+      {
+        std::lock_guard<std::mutex> lock(preview_mutex);
+        if (preview.empty() || Clock::now() - preview_received > std::chrono::seconds(2)) {
+          return {503, "{\"error\":\"preview_unavailable\"}"};
+        }
+        image = preview;
+      }
+      if (image.cols > 640) {
+        cv::resize(image, image, cv::Size(640, std::max(1, image.rows * 640 / image.cols)), 0, 0,
+                   cv::INTER_AREA);
+      }
+      std::vector<unsigned char> jpeg;
+      if (!cv::imencode(".jpg", image, jpeg, {cv::IMWRITE_JPEG_QUALITY, 75})) {
+        return {500, "{\"error\":\"preview_encode_failed\"}"};
+      }
+      return {200, std::string(jpeg.begin(), jpeg.end()), "image/jpeg"};
+    }
     Context snapshot;
     if (path.rfind("/v1/pet/thumbnail?sequence=", 0) == 0) {
       const auto value = path.substr(27);
@@ -90,6 +115,11 @@ int RunContextService(const ServiceConfig& config, const std::function<bool()>& 
     auto frame = source.Take(std::chrono::milliseconds(100));
     auto now = coco::Clock::now();
     if (frame && std::chrono::duration<double>(now - frame->received).count() < 2) {
+      {
+        std::lock_guard<std::mutex> lock(preview_mutex);
+        preview = frame->image;
+        preview_received = frame->received;
+      }
       engine.FrameReceived(frame->received, now);
       if (now < next) {
         continue;

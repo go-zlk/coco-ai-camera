@@ -131,7 +131,7 @@ def handler_for(services, password):
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Content-Security-Policy",
-                             "default-src 'self'; style-src 'self' 'unsafe-inline'; "
+                             "default-src 'self'; img-src 'self' blob:; style-src 'self' 'unsafe-inline'; "
                              "frame-ancestors 'none'; base-uri 'none'")
             self.end_headers()
             self.wfile.write(body)
@@ -143,7 +143,26 @@ def handler_for(services, password):
             super().setup()
             self.connection.settimeout(5)
 
+        def authorized(self):
+            supplied = self.headers.get("X-Control-Key", "").encode("utf-8")
+            return hmac.compare_digest(supplied, password) and self.headers.get(
+                "Sec-Fetch-Site") in (None, "same-origin")
+
+        def proxy(self, service, target):
+            try:
+                status, content_type, body = service.request(target)
+            except (OSError, http.client.HTTPException):
+                self.send_json(503, {"error": "实时服务未就绪。"})
+            else:
+                self.reply(status, body, content_type or "application/octet-stream")
+
         def do_GET(self):
+            if self.path == "/control/live/preview":
+                if not self.authorized():
+                    self.send_json(403, {"error": "控制口令不正确。"})
+                    return
+                self.proxy(services["live"], "/v1/camera/preview")
+                return
             if self.path in ASSETS:
                 file, content_type = ASSETS[self.path]
                 self.reply(200, (ROOT / "web" / file).read_bytes(), content_type)
@@ -160,12 +179,7 @@ def handler_for(services, password):
                     self.end_headers()
                     return
                 if target.split("?", 1)[0] in DASHBOARD_ROUTES:
-                    try:
-                        status, content_type, body = services[name].request(target)
-                    except (OSError, http.client.HTTPException):
-                        self.send_json(503, {"error": "服务未就绪，请返回控制台启动服务。"})
-                    else:
-                        self.reply(status, body, content_type or "application/octet-stream")
+                    self.proxy(services[name], target)
                     return
             self.send_json(404, {"error": "页面不存在。"})
 
@@ -175,9 +189,7 @@ def handler_for(services, password):
                 self.send_json(404, {"error": "操作不存在。"})
                 return
             # A cross-origin form cannot supply this header; CORS is not enabled.
-            supplied = self.headers.get("X-Control-Key", "").encode("utf-8")
-            if not hmac.compare_digest(supplied, password) or self.headers.get(
-                    "Sec-Fetch-Site") not in (None, "same-origin"):
+            if not self.authorized():
                 self.send_json(403, {"error": "控制口令不正确。"})
                 return
             name, action = match.groups()

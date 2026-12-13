@@ -16,7 +16,7 @@ C++ 主框架见 [C++ 开发指引](docs/development/cpp-runtime.md)：摄像头
 python3 scripts/control_panel.py --bind 0.0.0.0
 ```
 
-按终端提示设置控制口令，然后在同一局域网打开 `http://<Jetson 的局域网 IP>:8092/`。查看状态和看板无需口令，启动和停止需要口令。此入口使用 HTTP，请在可信的家庭网络内使用。
+按终端提示设置控制口令，然后在同一局域网打开 `http://<Jetson 的局域网 IP>:8092/`。查看状态和看板无需口令，启动、停止和查看实时画面需要口令。实时观察启动后，点击「打开实时画面」即可在面板内查看摄像头。预览复用检测进程采集的画面，只在内存里保留最新帧，关闭预览不影响检测。此入口使用 HTTP，请在可信的家庭网络内使用。
 
 实时观察默认使用 `build/coco-context`、CSI 和根目录的 `yolov8n_raw.engine`。可用 `--model` 和 `--gallery` 指定模型和身份库。已配置小米视频桥接时，可用 `--source rtsp://127.0.0.1:8554/xiaomi_living_room` 选择视频源。模型与构建方法见 [C++ 开发指引](docs/development/cpp-runtime.md)。
 

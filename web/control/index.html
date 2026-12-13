@@ -34,6 +34,7 @@
         <div class="actions">
           <button type="button" data-action="start" disabled>启动观察</button>
           <button type="button" data-action="stop" disabled hidden>停止观察</button>
+          <button id="preview-toggle" type="button" aria-controls="preview" aria-expanded="false" hidden>打开实时画面</button>
           <a href="/view/live/" hidden>打开实时看板 <span aria-hidden="true">↗</span></a>
         </div>
       </section>
@@ -49,6 +50,17 @@
         </div>
       </section>
     </div>
+
+    <section id="preview" class="card preview" aria-labelledby="preview-title" hidden>
+      <div class="card-top">
+        <h2 id="preview-title">摄像头实时画面</h2>
+        <span id="preview-status" class="status" role="status">正在连接</span>
+      </div>
+      <div class="preview-stage">
+        <img id="preview-image" alt="摄像头实时画面" hidden>
+        <p id="preview-placeholder">等待摄像头画面…</p>
+      </div>
+    </section>
 
     <details class="commands">
       <summary>终端启动命令</summary>

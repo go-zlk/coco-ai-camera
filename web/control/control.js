@@ -36,6 +36,10 @@ function render(card, status) {
   stop.hidden = !['starting', 'running', 'stopping'].includes(status.state);
   stop.disabled = status.state === 'stopping';
   card.querySelector('a').hidden = !status.health || !['running', 'external'].includes(status.state);
+  if (card.dataset.service === 'live') {
+    previewButton.hidden = !['running', 'external'].includes(status.state);
+    if (previewButton.hidden) closePreview();
+  }
 }
 
 async function request(path, options) {
@@ -73,6 +77,8 @@ async function refresh() {
       card.querySelectorAll('button').forEach(button => { button.disabled = true; });
       card.querySelector('a').hidden = true;
     }
+    previewButton.hidden = true;
+    closePreview();
     notice.textContent = '控制台连接中断，正在重试。';
   } finally {
     refreshing = false;
@@ -105,6 +111,89 @@ for (const card of cards) {
     });
   }
 }
+
+const previewButton = document.querySelector('#preview-toggle');
+const previewPanel = document.querySelector('#preview');
+const previewStatus = document.querySelector('#preview-status');
+const previewImage = document.querySelector('#preview-image');
+const previewPlaceholder = document.querySelector('#preview-placeholder');
+let previewSession;
+let previewUrl;
+
+function setPreviewStatus(message, tone) {
+  if (previewStatus.textContent !== message) previewStatus.textContent = message;
+  previewStatus.dataset.tone = tone;
+}
+
+function clearPreviewImage(message) {
+  previewImage.hidden = true;
+  previewImage.removeAttribute('src');
+  if (previewUrl) URL.revokeObjectURL(previewUrl);
+  previewUrl = undefined;
+  previewPlaceholder.textContent = message;
+  previewPlaceholder.hidden = false;
+}
+
+function closePreview() {
+  if (!previewSession) return;
+  previewSession.abort();
+  previewSession = undefined;
+  clearPreviewImage('等待摄像头画面…');
+  previewPanel.hidden = true;
+  previewButton.textContent = '打开实时画面';
+  previewButton.setAttribute('aria-expanded', 'false');
+}
+
+async function showPreview(session) {
+  while (!session.signal.aborted) {
+    try {
+      const response = await fetch('/control/live/preview', {
+        headers: { 'X-Control-Key': key.value },
+        cache: 'no-store',
+        signal: session.signal,
+      });
+      if (session.signal.aborted) return;
+      if (response.status === 403) {
+        closePreview();
+        notice.dataset.tone = 'alert';
+        notice.textContent = '口令不正确，无法查看实时画面。';
+        key.select();
+        return;
+      }
+      if (!response.ok || response.headers.get('Content-Type') !== 'image/jpeg') {
+        throw new Error('No frame');
+      }
+      const frame = await response.blob();
+      if (session.signal.aborted) return;
+      const nextUrl = URL.createObjectURL(frame);
+      previewImage.src = nextUrl;
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+      previewUrl = nextUrl;
+      previewImage.hidden = false;
+      previewPlaceholder.hidden = true;
+      setPreviewStatus('实时', 'ok');
+    } catch {
+      if (session.signal.aborted) return;
+      clearPreviewImage('暂时收不到画面，正在重连…');
+      setPreviewStatus('等待画面', 'alert');
+    }
+    await new Promise(resolve => setTimeout(resolve, 160));
+  }
+}
+
+previewButton.addEventListener('click', () => {
+  if (previewSession) {
+    closePreview();
+    return;
+  }
+  if (!key.reportValidity()) return;
+  previewSession = new AbortController();
+  previewPanel.hidden = false;
+  previewButton.textContent = '关闭实时画面';
+  previewButton.setAttribute('aria-expanded', 'true');
+  setPreviewStatus('正在连接', 'neutral');
+  showPreview(previewSession);
+});
 
 refresh();
 setInterval(refresh, 2000);
