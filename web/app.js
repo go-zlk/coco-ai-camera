@@ -135,7 +135,7 @@ async function refresh() {
   busy = true;
   try {
     try {
-      renderContext(await json('/v1/context/current'));
+      renderContext(await json('v1/context/current'));
     } catch (error) {
       // Connection failure is distinct from camera failure; preserve last observation.
       $('scene').dataset.state = 'offline';
@@ -147,7 +147,7 @@ async function refresh() {
     const requestedDay = $('day').value;
     if (requestedDay && (renderedDay !== requestedDay || Date.now() - lastTimelineAt >= 5000)) {
       try {
-        const timeline = await json(`/v1/timeline?day=${encodeURIComponent(requestedDay)}`);
+        const timeline = await json(`v1/timeline?day=${encodeURIComponent(requestedDay)}`);
         if ($('day').value !== requestedDay) return;
         if (JSON.stringify(timeline) !== lastTimeline || renderedDay !== requestedDay) {
           renderTimeline(timeline);

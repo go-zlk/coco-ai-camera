@@ -1,0 +1,27 @@
+:root{font-family:Inter,system-ui,sans-serif;color:#23322a;background:#f3f4ee;line-height:1.55}
+*{box-sizing:border-box}
+body{margin:0}
+main{max-width:960px;margin:auto;padding:clamp(22px,6vw,68px) 20px}
+header{border-bottom:1px solid #d5ddd4;padding-bottom:22px}
+h1{font-size:clamp(32px,6vw,52px);margin:0;line-height:1.2}
+h2{font-size:24px;margin:0}
+p{margin:8px 0}
+.eyebrow{color:#46644f;font-size:12px;font-weight:750;letter-spacing:.16em}
+form{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:24px}
+label,summary{font-weight:680}
+input{flex:1;min-width:min(100%,240px);max-width:360px}
+#notice{min-height:1.55em;color:#44584b;margin:12px 0}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,305px),1fr));gap:14px}
+section{background:#fff;border:1px solid #d5ddd4;border-radius:16px;padding:22px}
+.status{color:#345e47;font-weight:720;margin-top:18px}
+.details{font-size:14px;color:#526356;overflow-wrap:anywhere}
+.actions{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:16px}
+button,input{border:1px solid #a7b4a9;border-radius:8px;padding:9px 14px;font:inherit}
+button{background:white;color:#28543d;cursor:pointer}
+button[data-action=start]{background:#2e5943;color:white}
+button:disabled{opacity:.45;cursor:default}
+a{color:#28543d;text-underline-offset:3px}
+.commands{margin-top:22px;padding:18px;background:#e7ece4;border-radius:12px}
+summary{cursor:pointer}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#fff;padding:10px;border-radius:6px}
+

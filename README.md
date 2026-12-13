@@ -8,6 +8,20 @@ C++ 主框架见 [C++ 开发指引](docs/development/cpp-runtime.md)：摄像头
 
 无需板子即可开发状态核心，见 [本地开发与回放](docs/development/local-development.md)。
 
+## 局域网控制台
+
+在项目根目录启动。浏览器可控制 CSI 实时观察和模拟回放，并打开各自的桌宠看板。
+
+```bash
+python3 scripts/control_panel.py --bind 0.0.0.0
+```
+
+按终端提示设置控制口令，然后在同一局域网打开 `http://<Jetson 的局域网 IP>:8092/`。查看状态和看板无需口令，启动和停止需要口令。此入口使用 HTTP，请在可信的家庭网络内使用。
+
+实时观察默认使用 `build/coco-context`、CSI 和根目录的 `yolov8n_raw.engine`。可用 `--model` 和 `--gallery` 指定模型和身份库。已配置小米视频桥接时，可用 `--source rtsp://127.0.0.1:8554/xiaomi_living_room` 选择视频源。模型与构建方法见 [C++ 开发指引](docs/development/cpp-runtime.md)。
+
+模拟回放使用 `build/coco-poc` 或 `build/local/coco-poc`；后者可由 `scripts/build_local.sh` 构建。两个 C++ API 仍使用本机端口 8090 和 8091。控制台只停止由自己启动的进程；退出控制台时，这些进程也会停止。日志在 `data/control-live.log` 和 `data/control-replay.log`。
+
 ## 当前阶段
 
 项目正在从摄像头/宠物感知实验走向消费者产品验证。首个候选场景是上班时通过低打扰桌宠感受家中猫咪状态；访谈和家庭试用尚未完成，因此需求和付费意愿仍待验证。Jetson 开发板仅用于原型，普通用户最终不应接触命令行或开发板配置。
