@@ -41,6 +41,40 @@ from memory_store import MemoryStore
 from hand_gesture import HandGestureRecognizer
 
 
+GESTURE_NAMES = {
+    # OpenCV's built-in Hershey fonts do not render Chinese glyphs.
+    "open_palm": "OPEN_PALM",
+    "closed_fist": "FIST",
+    "victory": "VICTORY",
+    "pointing_up": "POINTING",
+    "hand": "HAND",
+}
+
+
+class HumanInteractionState:
+    """Small temporal layer for a stable, user-facing human interaction signal."""
+
+    def __init__(self, hold_frames: int = 4) -> None:
+        self.hold_frames = hold_frames
+        self.pending = "none"
+        self.pending_frames = 0
+        self.current = "none"
+        self.events: dict[str, int] = {}
+
+    def update(self, gestures: list[str]) -> str:
+        candidate = gestures[0] if gestures else "none"
+        if candidate != self.pending:
+            self.pending = candidate
+            self.pending_frames = 1
+        else:
+            self.pending_frames += 1
+        if self.pending_frames >= self.hold_frames and self.current != candidate:
+            self.current = candidate
+            if candidate != "none":
+                self.events[candidate] = self.events.get(candidate, 0) + 1
+        return self.current
+
+
 def open_capture(source: str) -> cv2.VideoCapture:
     """打开摄像头/视频源。支持 USB(0)、CSI('csi')、视频文件路径。"""
     if source == "csi":
@@ -73,6 +107,7 @@ def run_live(model: YOLO, cap: cv2.VideoCapture, conf: float, imgsz: int,
     writer = None
     cat_state = CatStateEstimator()
     identity_stabilizer = IdentityStabilizer()
+    interaction = HumanInteractionState()
     last_memory_state: tuple[str | None, str] | None = None
     if save_path:
         writer = cv2.VideoWriter(
@@ -154,6 +189,7 @@ def run_live(model: YOLO, cap: cv2.VideoCapture, conf: float, imgsz: int,
 
         annotated = results.plot()
         gestures = gesture_recognizer.process(frame, annotated) if gesture_recognizer else []
+        interaction_label = interaction.update(gestures)
         t3 = time.perf_counter()
 
         capture_ms = (t1 - t0) * 1000
@@ -175,8 +211,15 @@ def run_live(model: YOLO, cap: cv2.VideoCapture, conf: float, imgsz: int,
             cv2.putText(annotated, f"id {identity_label} {identity_score:.2f}", (16, 144),
                         cv2.FONT_HERSHEY_SIMPLEX, 0.65, (255, 210, 0), 2)
         if gesture_recognizer:
-            hand_text = ", ".join(gestures) if gestures else "none"
-            cv2.putText(annotated, f"hands {hand_text}", (16, 178),
+            hand_text = GESTURE_NAMES.get(interaction_label, "NONE")
+            gesture_count = sum(interaction.events.values())
+            person_present = bool(
+                results.boxes is not None
+                and any(int(cls) == 0 for cls in results.boxes.cls.tolist())
+            )
+            cv2.putText(annotated, f"human {'present' if person_present else 'away'}",
+                        (16, 178), cv2.FONT_HERSHEY_SIMPLEX, 0.65, (120, 255, 180), 2)
+            cv2.putText(annotated, f"gesture {hand_text}  events {gesture_count}", (16, 212),
                         cv2.FONT_HERSHEY_SIMPLEX, 0.65, (255, 160, 80), 2)
 
         cv2.imshow("edge-vision", annotated)
