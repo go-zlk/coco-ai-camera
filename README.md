@@ -16,10 +16,12 @@ C++ 主框架见 [C++ 开发指引](docs/development/cpp-runtime.md)：摄像头
 | --- | --- |
 | `./scripts/jetson-desktop.sh panel` | 在默认浏览器打开已运行的控制台 |
 | `./scripts/jetson-desktop.sh key` | 查看控制台部署时保存的口令 |
-| `./scripts/jetson-desktop.sh csi` | 打开原始 CSI 画面，按 Ctrl+C 退出 |
+| `./scripts/jetson-desktop.sh csi [规格]` | 打开原始 CSI 画面，默认 720p30 |
 | `./scripts/jetson-desktop.sh replay` | 启动模拟回放，在浏览器打开 `http://127.0.0.1:8091/` |
 
 原始 CSI 预览前请先停止实时观察。需要同时看画面和运行检测时，在控制台选择「启动观察 → 打开实时画面」。
+
+IMX219 可用 `./scripts/jetson-desktop.sh csi menu` 按编号选择规格，或用 `csi list` 查看规格名。也可以直接运行 `./scripts/jetson-desktop.sh csi 1080p30`。按 Ctrl+C 结束当前预览，再选下一组规格。设置只用于 HDMI 本地预览。
 
 在项目根目录启动。浏览器可控制 CSI 实时观察和模拟回放，并打开各自的桌宠看板。
 
