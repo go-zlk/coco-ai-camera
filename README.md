@@ -44,7 +44,8 @@ python3 scripts/control_panel.py --bind 0.0.0.0
 | --- | --- |
 | `./scripts/jetson-desktop.sh detect` | 在前台启动 C++ 人/猫检测、跟踪和状态记录，默认 CSI + TensorRT。有 `data/gallery.json` 时加载身份库。用 Ctrl+C 停止。 |
 | `./scripts/jetson-desktop.sh status` / `./scripts/jetson-desktop.sh events` | 从已运行的识别服务读取当前状态或最近事件（JSON），默认查询本机 8090。 |
-| `./scripts/jetson-desktop.sh infer --cat-only --track` | 在 HDMI 桌面打开带检测框的 Python 预览。默认用 CSI 和 `yolov8n.pt`。 |
+| `./scripts/jetson-desktop.sh infer --track` | 在 HDMI 桌面显示人物、猫咪和其他 COCO 目标的检测框。默认用 CSI 和 `yolov8n.pt`。 |
+| `./scripts/jetson-desktop.sh infer --people-and-cats --track --gesture` | 在上述画面中增加手部关键点和基础手势识别。支持正立手掌、握拳、V 字和食指伸出。Jetson Python 3.10 使用 `mediapipe==0.10.18`；保留系统自带的 OpenCV。 |
 | `./scripts/jetson-desktop.sh enroll --name coco` | 为 Coco 采集身份样本，默认写入 `data/enrollment`。 |
 | `./scripts/jetson-desktop.sh gallery` | 从采集样本重新生成 `data/gallery.json`，重启识别后生效。 |
 

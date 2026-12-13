@@ -38,6 +38,7 @@ from appearance_embedding import extract_embedding
 from identity_matcher import GalleryMatcher
 from identity_stabilizer import IdentityStabilizer
 from memory_store import MemoryStore
+from hand_gesture import HandGestureRecognizer
 
 
 def open_capture(source: str) -> cv2.VideoCapture:
@@ -47,7 +48,7 @@ def open_capture(source: str) -> cv2.VideoCapture:
         gst = (
             "nvarguscamerasrc ! video/x-raw(memory:NVMM), width=1280, height=720, "
             "format=NV12, framerate=30/1 ! nvvidconv ! video/x-raw, format=BGRx ! "
-            "videoconvert ! video/x-raw, format=BGR ! appsink"
+            "videoconvert ! video/x-raw, format=BGR ! appsink max-buffers=1 drop=true sync=false"
         )
         return cv2.VideoCapture(gst, cv2.CAP_GSTREAMER)
     if source.isdigit():
@@ -64,7 +65,9 @@ def run_live(model: YOLO, cap: cv2.VideoCapture, conf: float, imgsz: int,
              tracking: bool = False,
              tracker: str = str(Path(__file__).resolve().parent / "trackers/bytetrack-cat.yaml"),
              gallery: GalleryMatcher | None = None,
-             memory: MemoryStore | None = None) -> None:
+             memory: MemoryStore | None = None,
+             gesture_recognizer: HandGestureRecognizer | None = None,
+             people_and_cats: bool = False) -> None:
     """实时演示：采集→推理→绘制 三段计时 + FPS 角标，按 q 退出。"""
     fps_win: deque[float] = deque(maxlen=30)  # 30 帧滑窗，FPS 更稳
     writer = None
@@ -90,6 +93,8 @@ def run_live(model: YOLO, cap: cv2.VideoCapture, conf: float, imgsz: int,
             # COCO class 15 is cat.  Filtering before plot() prevents large
             # chair/person boxes from hiding the product state in the demo.
             infer_kwargs["classes"] = [15]
+        elif people_and_cats:
+            infer_kwargs["classes"] = [0, 15]
         if tracking:
             # ByteTrack keeps a short-lived identity through motion and
             # occasional missed detections (turning/partial occlusion).
@@ -103,13 +108,13 @@ def run_live(model: YOLO, cap: cv2.VideoCapture, conf: float, imgsz: int,
         # for the MVP state estimator.
         cat_boxes = []
         if results.boxes is not None:
-            for box, cls, score in zip(results.boxes.xyxy.tolist(),
-                                       results.boxes.cls.tolist(),
-                                       results.boxes.conf.tolist()):
+            for index, (box, cls, score) in enumerate(zip(
+                    results.boxes.xyxy.tolist(), results.boxes.cls.tolist(),
+                    results.boxes.conf.tolist())):
                 if int(cls) == 15:
-                    cat_boxes.append((score, tuple(box)))
+                    cat_boxes.append((score, tuple(box), index))
         if cat_boxes:
-            score, box = max(cat_boxes)
+            score, box, cat_index = max(cat_boxes, key=lambda item: item[0])
             state = cat_state.update(box, score, frame.shape[1], frame.shape[0])
             identity_label = "unknown"
             identity_score = 0.0
@@ -122,7 +127,7 @@ def run_live(model: YOLO, cap: cv2.VideoCapture, conf: float, imgsz: int,
                     identity_label = identity or "unknown"
                     track_id = 0
                     if results.boxes.id is not None and len(results.boxes.id):
-                        track_id = int(results.boxes.id[0].item())
+                        track_id = int(results.boxes.id[cat_index].item())
                     stable = identity_stabilizer.update(
                         track_id, identity, identity_score
                     )
@@ -148,6 +153,7 @@ def run_live(model: YOLO, cap: cv2.VideoCapture, conf: float, imgsz: int,
                 last_memory_state = memory_state
 
         annotated = results.plot()
+        gestures = gesture_recognizer.process(frame, annotated) if gesture_recognizer else []
         t3 = time.perf_counter()
 
         capture_ms = (t1 - t0) * 1000
@@ -168,6 +174,10 @@ def run_live(model: YOLO, cap: cv2.VideoCapture, conf: float, imgsz: int,
         if cat_boxes:
             cv2.putText(annotated, f"id {identity_label} {identity_score:.2f}", (16, 144),
                         cv2.FONT_HERSHEY_SIMPLEX, 0.65, (255, 210, 0), 2)
+        if gesture_recognizer:
+            hand_text = ", ".join(gestures) if gestures else "none"
+            cv2.putText(annotated, f"hands {hand_text}", (16, 178),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.65, (255, 160, 80), 2)
 
         cv2.imshow("edge-vision", annotated)
         if writer is not None:
@@ -255,7 +265,14 @@ def main() -> None:
                     help="身份相似度阈值；先用 0.55，再按诊断分数调整")
     ap.add_argument("--db", default=None,
                     help="启用本地 Home Memory 事件记录，例如 data/home_memory.db")
+    ap.add_argument("--gesture", action="store_true",
+                    help="启用 MediaPipe 手部关键点和基础手势识别")
+    ap.add_argument("--people-and-cats", action="store_true", help="只检测人物和猫咪")
     args = ap.parse_args()
+    if args.gesture and args.mode != "live":
+        ap.error("--gesture 仅用于实时预览")
+    if args.cat_only and args.people_and_cats:
+        ap.error("--cat-only 与 --people-and-cats 不能同时使用")
 
     model = YOLO(args.model)
     cap = open_capture(args.source)
@@ -267,15 +284,22 @@ def main() -> None:
     if gallery is not None:
         print(f"[identity] loaded {gallery.identity_count} identities, threshold={args.identity_threshold:.2f}")
     memory = MemoryStore(args.db) if args.db else None
-    if args.mode == "live":
-        run_live(model, cap, args.conf, args.imgsz, args.save,
-                 args.cat_only, args.track, args.tracker, gallery, memory)
-    else:
-        run_bench(model, cap, args.conf, args.imgsz, args.iters)
-
-    cap.release()
-    if memory is not None:
-        memory.close()
+    recognizer = None
+    try:
+        if args.gesture:
+            recognizer = HandGestureRecognizer()
+        if args.mode == "live":
+            run_live(model, cap, args.conf, args.imgsz, args.save, args.cat_only,
+                     args.track, args.tracker, gallery, memory, recognizer,
+                     args.people_and_cats)
+        else:
+            run_bench(model, cap, args.conf, args.imgsz, args.iters)
+    finally:
+        cap.release()
+        if recognizer is not None:
+            recognizer.close()
+        if memory is not None:
+            memory.close()
 
 
 if __name__ == "__main__":
