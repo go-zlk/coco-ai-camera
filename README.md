@@ -10,6 +10,17 @@ C++ 主框架见 [C++ 开发指引](docs/development/cpp-runtime.md)：摄像头
 
 ## 局域网控制台
 
+接上显示器后，在 Jetson 的 Ubuntu 桌面终端进入项目根目录，可直接使用以下命令。
+
+| 命令 | 用途 |
+| --- | --- |
+| `./scripts/jetson-desktop.sh panel` | 在默认浏览器打开已运行的控制台 |
+| `./scripts/jetson-desktop.sh key` | 查看控制台部署时保存的口令 |
+| `./scripts/jetson-desktop.sh csi` | 打开原始 CSI 画面，按 Ctrl+C 退出 |
+| `./scripts/jetson-desktop.sh replay` | 启动模拟回放，在浏览器打开 `http://127.0.0.1:8091/` |
+
+原始 CSI 预览前请先停止实时观察。需要同时看画面和运行检测时，在控制台选择「启动观察 → 打开实时画面」。
+
 在项目根目录启动。浏览器可控制 CSI 实时观察和模拟回放，并打开各自的桌宠看板。
 
 ```bash
