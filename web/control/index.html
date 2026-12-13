@@ -3,27 +3,64 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Coco · 局域网控制台</title>
+  <title>Coco · 设备控制台</title>
   <link rel="stylesheet" href="/control.css">
   <script src="/control.js" defer></script>
 </head>
 <body>
   <main>
-    <header>
-      <p class="eyebrow">COCO / JETSON</p>
-      <h1>局域网控制台</h1>
-      <p>启动观察或模拟回放，在同一台设备上查看状态和时间线。</p>
-    </header>
-    <form id="credentials">
-      <label for="key">控制口令</label>
-      <input id="key" type="password" autocomplete="off" required minlength="8" placeholder="输入启动控制台时设置的口令">
-    </form>
-    <p id="notice" role="status">正在连接控制台…</p>
-    <div class="cards">
-      <section data-service="live"><h2>实时观察</h2><p>用已配置的摄像头检测人和猫，记录宠物状态。</p><p class="status">正在查询…</p><p class="details"></p><div class="actions"><button data-action="start" disabled>启动</button><button data-action="stop" disabled>停止</button><a href="/view/live/" hidden>打开实时看板 ↗</a></div></section>
-      <section data-service="replay"><h2>模拟回放</h2><p>用示例数据验证桌宠状态和时间线，无需摄像头。</p><p class="status">正在查询…</p><p class="details"></p><div class="actions"><button data-action="start" disabled>启动</button><button data-action="stop" disabled>停止</button><a href="/view/replay/" hidden>打开模拟看板 ↗</a></div></section>
+    <div class="topbar">
+      <div class="brand"><span aria-hidden="true">C</span> Coco</div>
+      <span id="connection" class="connection" role="status">正在连接</span>
     </div>
-    <details class="commands"><summary>查看启动命令</summary><p>在项目根目录执行。控制台和命令行可使用相同的运行程序与端口。</p><pre>python3 scripts/control_panel.py --bind 0.0.0.0</pre><pre>./build/coco-context --source csi --backend tensorrt --model yolov8n_raw.engine --port 8090</pre><pre>./build/coco-poc --port 8091</pre></details>
+    <header class="intro">
+      <p class="eyebrow">JETSON ORIN NANO</p>
+      <h1>设备控制台</h1>
+      <p>管理家里的摄像头观察，查看宠物状态和时间线。</p>
+    </header>
+
+    <form id="credentials" class="access">
+      <div><label for="key">控制口令</label><p>查看看板时无需输入。</p></div>
+      <input id="key" type="password" autocomplete="off" required minlength="8" placeholder="输入设备控制口令">
+    </form>
+    <p id="notice" role="status">正在读取服务状态…</p>
+
+    <div class="cards">
+      <section class="card live" data-service="live" aria-labelledby="live-title">
+        <div class="card-top"><span class="kind">实时</span><span class="status" data-tone="neutral">正在查询</span></div>
+        <h2 id="live-title">摄像头观察</h2>
+        <p>检测画面中的人和猫，记录宠物状态。</p>
+        <p class="details" hidden></p>
+        <div class="actions">
+          <button type="button" data-action="start" disabled>启动观察</button>
+          <button type="button" data-action="stop" disabled hidden>停止观察</button>
+          <a href="/view/live/" hidden>打开实时看板 <span aria-hidden="true">↗</span></a>
+        </div>
+      </section>
+      <section class="card replay" data-service="replay" aria-labelledby="replay-title">
+        <div class="card-top"><span class="kind">模拟</span><span class="status" data-tone="neutral">正在查询</span></div>
+        <h2 id="replay-title">示例回放</h2>
+        <p>回放示例数据，体验桌宠状态和时间线。</p>
+        <p class="details" hidden></p>
+        <div class="actions">
+          <button type="button" data-action="start" disabled>启动回放</button>
+          <button type="button" data-action="stop" disabled hidden>停止回放</button>
+          <a href="/view/replay/" hidden>打开模拟看板 <span aria-hidden="true">↗</span></a>
+        </div>
+      </section>
+    </div>
+
+    <details class="commands">
+      <summary>终端启动命令</summary>
+      <dl>
+        <dt>局域网控制台</dt>
+        <dd><pre>python3 scripts/control_panel.py --bind 0.0.0.0</pre></dd>
+        <dt>CSI 实时观察</dt>
+        <dd><pre>./build/coco-context --source csi --backend tensorrt --model yolov8n_raw.engine --port 8090</pre></dd>
+        <dt>示例回放</dt>
+        <dd><pre>./build/coco-poc --port 8091</pre></dd>
+      </dl>
+    </details>
   </main>
 </body>
 </html>
